@@ -1,5 +1,6 @@
 import { useApp } from '../store.js'
 import { optionsLabel, rp } from '../lib/calc.js'
+import logo from '../assets/logo.webp'
 
 export default function Receipt({ order: o, fresh, onClose }) {
   const { settings, toast } = useApp()
@@ -15,7 +16,7 @@ export default function Receipt({ order: o, fresh, onClose }) {
   return (
     <div className="md" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="rc" role="dialog" aria-modal="true" aria-label="Struk">
-        <h3>{(settings.cafe_name || 'K').slice(0, 1)}</h3>
+        <img className="rc-logo" src={logo} alt="" />
         <div className="c"><b>{settings.cafe_name}</b>{settings.address ? ' · ' + settings.address : ''}</div>
         <div className="c">{d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} {d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · #{o.number}</div>
         <div className="c">Kasir: {o.cashier_name}</div>

@@ -35,9 +35,15 @@ export default function SettingsView() {
         <>
           <form className="form" onSubmit={save}>
             <label>Nama kafe<input value={f.cafe_name || ''} onChange={ch('cafe_name')} maxLength={40} required /></label>
-            <label>Alamat (di struk)<input value={f.address || ''} onChange={ch('address')} maxLength={100} /></label>
+            <label>Alamat<input value={f.address || ''} onChange={ch('address')} maxLength={100} /></label>
             <label>Pajak (%)<input type="number" min="0" max="30" step="0.5" inputMode="decimal" value={f.tax_rate ?? ''} onChange={ch('tax_rate')} required /></label>
             <label>Catatan kaki struk<input value={f.receipt_footer || ''} onChange={ch('receipt_footer')} maxLength={100} /></label>
+            <div className="form-sep">Halaman profil (dilihat pengunjung)</div>
+            <p className="mut" style={{ margin: 0, fontSize: 12.5 }}>Nama, alamat, dan menu aktif juga tampil di sana. Kolom yang kosong tidak ditampilkan.</p>
+            <label>Tentang kafe<textarea value={f.about || ''} onChange={ch('about')} maxLength={600} /></label>
+            <label>Jam buka<input value={f.hours || ''} onChange={ch('hours')} maxLength={100} placeholder="Setiap hari, 10.00–22.00" /></label>
+            <label>WhatsApp<input type="tel" value={f.whatsapp || ''} onChange={ch('whatsapp')} maxLength={20} placeholder="0812xxxxxxxx" /></label>
+            <label>Instagram<input value={f.instagram || ''} onChange={ch('instagram')} maxLength={31} placeholder="@nama_akun" /></label>
             {err && <p className="err">{err}</p>}
             <button className="add" type="submit">Simpan</button>
           </form>

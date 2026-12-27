@@ -1,6 +1,6 @@
-# Kasir Kafe K — PHP + React
+# Koste Cafe — profil kafe dan kasir (PHP + React)
 
-Aplikasi kasir (POS) kafe: menu dengan foto dan pilihan suhu/ukuran/gula/es, tagihan dan pembayaran, struk, stok bahan dengan resep per menu (stok menu dihitung dari stok bahan), promo, riwayat transaksi, serta laporan laba dan HPP.
+Aplikasi kasir (POS) kafe: menu dengan foto dan pilihan suhu/ukuran/gula/es, tagihan dan pembayaran, struk, stok bahan dengan resep per menu (stok menu dihitung dari stok bahan), promo, riwayat transaksi, serta laporan laba dan HPP. Alamat utama menampilkan halaman profil kafe untuk pengunjung; staf masuk lewat tombol **Masuk** (alamat langsung: tambahkan `#kasir`).
 
 ```
 kasir-kafe/
@@ -53,9 +53,16 @@ npm run build      # hasil build masuk ke folder app/
 
 Bila nama folder di htdocs berbeda, salin `frontend/.env.example` ke `frontend/.env` dan ubah `VITE_BACKEND_URL`.
 
+### Halaman profil, logo, dan aplikasi (PWA)
+
+- Isi halaman profil (tentang kafe, alamat, jam buka, WhatsApp, Instagram) diatur Super Admin di **Setelan**. Daftar menunya diambil dari menu yang aktif.
+- Logo ada di `frontend/src/assets/`, ikon aplikasi dan favicon di `frontend/public/icons/`.
+- Aplikasi bisa dipasang di HP atau komputer. Android/Chrome/Edge: tombol **Pasang aplikasi** di halaman masuk, atau menu browser → **Instal aplikasi**. iPhone: Safari → **Bagikan** → **Tambah ke Layar Utama**.
+- Pemasangan butuh HTTPS (kecuali di `localhost`). Tanpa internet, halaman tetap terbuka, tetapi transaksi, stok, dan laporan tetap perlu tersambung ke server.
+
 ## 3. Deploy ke VPS (koste.my.id)
 
-Panduan ini untuk VPS **Ubuntu 22.04 / 24.04** dengan **Nginx**, PHP-FPM, dan MariaDB. Kode diambil dari **GitHub**. VPS tidak perlu Node.js, karena hasil build tampilan (folder `app/`) ikut disimpan di GitHub.
+Panduan ini untuk VPS **Ubuntu 22.04 / 24.04** dengan **Nginx**, PHP-FPM, dan **MySQL 8**. Kode diambil dari **GitHub**. VPS tidak perlu Node.js, karena hasil build tampilan (folder `app/`) ikut disimpan di GitHub.
 
 Ganti tulisan berikut di semua perintah:
 
@@ -63,7 +70,7 @@ Ganti tulisan berikut di semua perintah:
 |---|---|
 | `IP_VPS` | alamat IP VPS Anda |
 | `USERNAME` | nama pengguna GitHub Anda |
-| `KATA_SANDI_DB` | kata sandi acak yang panjang untuk database |
+| `KATA_SANDI_DB` | kata sandi database yang panjang dan acak: campur huruf besar, huruf kecil, angka, dan tanda `-` atau `_` (hindari tanda kutip dan `\`) |
 
 Perintah bertanda **[Windows]** dijalankan di PowerShell komputer Anda. Perintah bertanda **[VPS]** dijalankan setelah masuk lewat `ssh root@IP_VPS`. Bila Anda masuk bukan sebagai root, ganti `root` dengan nama pengguna Anda.
 
@@ -114,16 +121,19 @@ Saat `push`, jendela login GitHub muncul di browser. Bila Git meminta identitas,
 
 Data kafe **tidak** ikut ke GitHub: isi database dan foto menu dikirim terpisah di langkah 3.6, dan kata sandi database hanya ditulis di VPS (`config.local.php`, diabaikan oleh `.gitignore`).
 
-### 3.4 Pasang Nginx, PHP, dan MariaDB
+### 3.4 Pasang Nginx, PHP, dan MySQL
 
 **[VPS]**
 
 ```bash
 sudo apt update && sudo apt upgrade -y
-sudo apt install -y nginx mariadb-server git php-fpm php-cli php-mysql php-mbstring certbot python3-certbot-nginx
+sudo apt install -y nginx mysql-server git php-fpm php-cli php-mysql php-mbstring certbot python3-certbot-nginx
 php -v                       # harus 8.1 atau lebih baru
 ls /run/php/                 # harus ada php-fpm.sock
+sudo mysql -e "SELECT VERSION()"   # harus 8.0 atau lebih baru
 ```
+
+Bila MySQL sudah terpasang di VPS, hapus `mysql-server` dari perintah `apt install` di atas. Bila `sudo mysql` ditolak karena root MySQL Anda memakai kata sandi, ganti semua `sudo mysql` di panduan ini dengan `mysql -u root -p`.
 
 Bila Apache sudah terpasang di VPS itu, port 80 akan bentrok. Matikan dengan `sudo systemctl disable --now apache2`, asalkan tidak dipakai situs lain.
 
@@ -160,7 +170,7 @@ sudo cat /root/.ssh/koste_deploy.pub
 Salin baris yang muncul. Di GitHub, buka repositori → **Settings → Deploy keys → Add deploy key**, tempel, dan biarkan **Allow write access** tidak dicentang. Lalu ambil kodenya:
 
 ```bash
-sudo git clone -c core.sshCommand="ssh -i /root/.ssh/koste_deploy -o IdentitiesOnly=yes" git@github.com:USERNAME/kasir-kafe.git /var/www/koste
+sudo git clone -c core.sshCommand="ssh -i /root/.ssh/koste_deploy -o IdentitiesOnly=yes" https://github.com/daff274952/Koste_kafe.git /var/www/koste
 ```
 
 Saat ditanya soal keaslian `github.com`, cocokkan sidik jarinya dengan [daftar resmi GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints), lalu ketik `yes`.
@@ -172,11 +182,13 @@ Saat ditanya soal keaslian `github.com`, cocokkan sidik jarinya dengan [daftar r
 ```powershell
 cd "C:\xampp\htdocs\kasir-kafe 2"
 C:\xampp\mysql\bin\mysqldump.exe -u root --default-character-set=utf8mb4 --result-file="$env:TEMP\koste.sql" kasir_kafe
-scp "$env:TEMP\koste.sql" root@IP_VPS:/tmp/
-scp -r backend/uploads/menus root@IP_VPS:/tmp/koste-foto
+scp "$env:TEMP\koste.sql" root@optikmelati.my.id
+:/tmp/
+scp -r backend/uploads/menus root@optikmelati.my.id
+:/tmp/koste-foto
 ```
 
-**[VPS]** Buka MariaDB dengan `sudo mariadb`, lalu jalankan:
+**[VPS]** Buka MySQL dengan `sudo mysql`, lalu jalankan:
 
 ```sql
 CREATE DATABASE kasir_kafe CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -185,11 +197,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON kasir_kafe.* TO 'koste'@'localhost';
 EXIT;
 ```
 
-Impor data, keluarkan semua sesi login lama, pasang fotonya, lalu hapus file kiriman karena berisi data Anda:
+XAMPP memakai MariaDB, jadi baris khusus MariaDB di awal file ekspor dibuang dulu (perintah `sed`) supaya tidak ditolak MySQL. Impor data, keluarkan semua sesi login lama, pasang fotonya, lalu hapus file kiriman karena berisi data Anda:
 
 ```bash
-sudo mariadb kasir_kafe < /tmp/koste.sql
-sudo mariadb kasir_kafe -e "DELETE FROM api_tokens"
+sed -i '/enable the sandbox mode/d' /tmp/koste.sql
+sudo mysql --default-character-set=utf8mb4 kasir_kafe < /tmp/koste.sql
+sudo mysql kasir_kafe -e "DELETE FROM api_tokens; SELECT COUNT(*) AS jumlah_menu FROM menus"
 sudo cp -r /tmp/koste-foto/. /var/www/koste/backend/uploads/menus/
 sudo chown -R www-data:www-data /var/www/koste/backend/uploads
 rm -r /tmp/koste.sql /tmp/koste-foto
@@ -218,7 +231,7 @@ sudo chmod 640 /var/www/koste/backend/config.local.php
 
 ### 3.7 Atur Nginx
 
-Nginx tidak membaca `.htaccess`, jadi aturannya ditulis di sini. Hanya halaman aplikasi, API, dan foto menu yang bisa dibuka. File lain (kode, SQL, `.git`) dijawab 404.
+Nginx tidak membaca `.htaccess`, jadi aturannya ditulis di sini. Hanya halaman aplikasi (termasuk ikon dan file PWA), API, dan foto menu yang bisa dibuka. File lain (kode, SQL, `.git`) dijawab 404.
 
 **[VPS]** Buat file dengan `sudo nano /etc/nginx/sites-available/koste`:
 
@@ -238,6 +251,13 @@ server {
     location = / {
         add_header Cache-Control "no-cache";
         try_files /app/index.html =404;
+    }
+
+    # File aplikasi (PWA) dan ikon
+    location ~ ^/(sw\.js|manifest\.json|icons/[a-z0-9-]+\.png)$ {
+        root /var/www/koste/app;
+        add_header Cache-Control "no-cache";
+        try_files $uri =404;
     }
 
     # JS dan CSS hasil build; namanya berubah setiap build, jadi aman disimpan lama oleh browser
@@ -289,11 +309,13 @@ sudo certbot renew --dry-run        # memastikan perpanjangan otomatis berjalan
 ```powershell
 curl.exe -s -o NUL -w "%{http_code}`n" https://koste.my.id/
 curl.exe -s https://koste.my.id/api/me
+curl.exe -s -o NUL -w "%{http_code}`n" https://koste.my.id/sw.js
+curl.exe -s -o NUL -w "%{http_code}`n" https://koste.my.id/manifest.json
 curl.exe -s -o NUL -w "%{http_code}`n" https://koste.my.id/backend/config.php
 curl.exe -s -o NUL -w "%{http_code}`n" https://koste.my.id/.git/config
 ```
 
-Hasil yang benar, berurutan: `200`, pesan `Silakan masuk dulu.`, `404`, dan `404`. Setelah itu buka **https://koste.my.id**, masuk, dan coba satu transaksi serta unggah satu foto menu.
+Hasil yang benar, berurutan: `200`, pesan `Silakan masuk dulu.`, `200`, `200`, `404`, dan `404`. Setelah itu buka **https://koste.my.id**, masuk, dan coba satu transaksi serta unggah satu foto menu.
 
 Setelah online, pakai alamat ini saja untuk berjualan. Database lokal dan VPS terpisah dan tidak saling menyamakan data.
 
@@ -308,7 +330,7 @@ umask 077
 DIR=/var/backups/koste
 TGL=$(date +%F)
 mkdir -p "$DIR"
-mysqldump --single-transaction --default-character-set=utf8mb4 kasir_kafe > "$DIR/db-$TGL.sql"
+mysqldump --single-transaction --no-tablespaces --default-character-set=utf8mb4 kasir_kafe > "$DIR/db-$TGL.sql"
 gzip -f "$DIR/db-$TGL.sql"
 tar -czf "$DIR/foto-$TGL.tar.gz" -C /var/www/koste/backend uploads
 find "$DIR" -type f -mtime +14 -delete
@@ -319,10 +341,12 @@ sudo chmod +x /etc/cron.daily/koste-backup
 sudo /etc/cron.daily/koste-backup && sudo ls -lh /var/backups/koste
 ```
 
+Bila root MySQL Anda memakai kata sandi, cadangan otomatis perlu file `/root/.my.cnf` berisi baris `[client]`, `user=root`, dan `password=...`, lalu `sudo chmod 600 /root/.my.cnf`.
+
 Cadangan disimpan 14 hari. Salin sesekali ke komputer Anda, supaya data tetap ada bila VPS-nya rusak. Untuk memulihkan database (isi yang sekarang akan tertimpa):
 
 ```bash
-zcat /var/backups/koste/db-TANGGAL.sql.gz | sudo mariadb kasir_kafe
+zcat /var/backups/koste/db-TANGGAL.sql.gz | sudo mysql --default-character-set=utf8mb4 kasir_kafe
 ```
 
 ### 3.11 Memperbarui aplikasi
@@ -359,6 +383,10 @@ Bila pembaruan mengubah struktur database (tabel atau kolom baru), jalankan peru
 | Muncul "Welcome to nginx" | File `koste` belum ditautkan ke `sites-enabled`, atau Nginx belum di-reload |
 | 502 Bad Gateway | PHP-FPM mati, atau nama socket beda: cek `ls /run/php/` dan samakan `fastcgi_pass` |
 | "Tidak bisa terhubung ke database" | Nama pengguna atau kata sandi di `config.local.php` tidak cocok |
+| `Access denied for user 'root'@'localhost'` | Root MySQL memakai kata sandi: pakai `mysql -u root -p` |
+| `Unknown command '\-'` saat impor | Perintah `sed` di langkah 3.6 terlewat |
+| `Your password does not satisfy the current policy requirements` | Kata sandi database kurang kuat: tambah huruf besar, angka, dan simbol |
+| Ikon tidak muncul atau aplikasi tidak bisa dipasang | Blok `File aplikasi (PWA)` belum ada di pengaturan Nginx (langkah 3.7), atau situs belum HTTPS |
 | 413 saat mengunggah foto | `client_max_body_size` belum ada di pengaturan Nginx |
 | Foto gagal disimpan di server | Folder `backend/uploads` bukan milik `www-data` |
 | `Permission denied (publickey)` saat clone/pull | Deploy key belum ditambahkan di GitHub |
@@ -387,11 +415,12 @@ sudo tail -n 50 /var/log/nginx/koste-error.log
 
 ## Daftar API
 
-Semua endpoint diawali `/api` dan (kecuali login) butuh header `Authorization: Bearer <token>` serta `Accept: application/json`.
+Semua endpoint diawali `/api` dan (kecuali login dan profile) butuh header `Authorization: Bearer <token>` serta `Accept: application/json`.
 
 | Metode | Endpoint | Akses | Keterangan |
 |---|---|---|---|
 | POST | /login | umum | `{email, password}` → `{token, user}` |
+| GET | /profile | umum | isi halaman profil: info kafe + menu aktif (tanpa resep, stok, dan HPP) |
 | GET | /me · POST /logout | semua | profil / keluar |
 | GET | /categories | semua | kategori menu |
 | POST · PUT · DELETE | /categories · /categories/{id} | admin | kelola kategori (hanya yang kosong bisa dihapus) |
@@ -409,7 +438,7 @@ Semua endpoint diawali `/api` dan (kecuali login) butuh header `Authorization: B
 | PUT · DELETE | /orders/{id} | super admin | ubah / hapus transaksi (stok bahan ikut disesuaikan) |
 | POST | /orders | semua | checkout — lihat contoh di bawah |
 | GET | /reports?from=&to= | super admin | ringkasan, grafik, laba per menu, HPP per porsi |
-| GET · PUT | /settings | semua · super admin | nama kafe, alamat, pajak, catatan struk |
+| GET · PUT | /settings | semua · super admin | nama kafe, alamat, pajak, catatan struk, isi halaman profil |
 | GET · POST · DELETE | /users · /users/{id} | super admin | pengguna |
 
 Contoh checkout:

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, getToken, setToken, setUnauthorizedHandler } from './lib/api.js'
 import { reserved } from './lib/calc.js'
 import { AppCtx } from './store.js'
+import mark from './assets/mark.webp'
 import Login from './views/Login.jsx'
 import Sidebar from './components/Sidebar.jsx'
 import BillPanel from './components/BillPanel.jsx'
@@ -22,11 +23,12 @@ const lineKey = (l) => [l.menu_id, l.mood, l.size, l.sugar, l.ice].join('|')
 export default function App() {
   const [user, setUser] = useState(null)
   const [booting, setBooting] = useState(!!getToken())
+  const [offline, setOffline] = useState(false)
   const [categories, setCategories] = useState([])
   const [menus, setMenus] = useState([])
   const [ingredients, setIngredients] = useState([])
   const [promos, setPromos] = useState([])
-  const [settings, setSettings] = useState({ cafe_name: 'Kafe K', tax_rate: 10 })
+  const [settings, setSettings] = useState({ cafe_name: 'Koste Cafe', tax_rate: 10 })
   const [view, setView] = useState('menu')
   const [bill, setBill] = useState([])
   const [promoId, setPromoId] = useState(null)
@@ -60,12 +62,20 @@ export default function App() {
     [loadCategories, loadMenus, loadIngredients, loadPromos, loadSettings],
   )
 
-  useEffect(() => {
+  const boot = useCallback(() => {
     if (!getToken()) return
+    setBooting(true); setOffline(false)
     api('/me').then((u) => { setUser(u); return loadAll() })
-      .catch(() => setToken(null))
+      // Sesi yang habis (401) sudah dihapus oleh api.js. Gangguan lain jangan sampai membuat kasir keluar.
+      .catch((e) => { if (e.status !== 401) { setUser(null); setOffline(true) } })
       .finally(() => setBooting(false))
   }, [loadAll])
+  useEffect(boot, [boot])
+  useEffect(() => {
+    if (!offline) return
+    addEventListener('online', boot)
+    return () => removeEventListener('online', boot)
+  }, [offline, boot])
 
   const onLogin = async (u) => { setUser(u); await loadAll().catch((e) => toast(e.message)) }
   const logout = async () => { try { await api('/logout', { method: 'POST' }) } catch { /* token mungkin sudah kedaluwarsa */ } logoutLocal() }
@@ -110,6 +120,16 @@ export default function App() {
   }
 
   if (booting) return <div className="spin">Memuat…</div>
+  if (offline && getToken()) {
+    return (
+      <div className="offline">
+        <img src={mark} alt="" />
+        <h2>Kasir belum tersambung</h2>
+        <p>Server tidak bisa dihubungi. Periksa koneksi internet, lalu coba lagi. Anda tidak perlu masuk ulang.</p>
+        <button className="add" onClick={boot}>Coba lagi</button>
+      </div>
+    )
+  }
   if (!user) return <Login onLogin={onLogin} />
 
   const isSuper = user.role === 'superadmin' // semua fitur

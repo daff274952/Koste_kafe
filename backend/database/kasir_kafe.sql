@@ -192,8 +192,8 @@ INSERT IGNORE INTO `users` (`id`, `name`, `email`, `password`, `role`, `created_
 (3,'Super Admin','superadmin@kafe.test','$2y$10$RxgFMnMpuOyUkVjPRln5YuzniHllvWAQFkaeY9kZod7.S8dnPT2qK','superadmin',NOW(),NOW());
 
 INSERT IGNORE INTO `settings` (`key`, `value`) VALUES
-('address','Jl. Contoh No. 12'),
-('cafe_name','Kafe K'),
+('address',''),
+('cafe_name','Koste Cafe'),
 ('receipt_footer','Terima kasih, sampai jumpa lagi!'),
 ('tax_rate','10');
 

@@ -16,6 +16,7 @@ foreach (['auth', 'categories', 'menus', 'ingredients', 'promos', 'orders', 'rep
 // [metode, pola alamat, fungsi, akses: umum | login (semua peran) | admin (admin ke atas) | superadmin]
 $routes = [
     ['POST', '/login', 'auth_login', 'umum'],
+    ['GET', '/profile', 'profile_show', 'umum'],
     ['GET', '/me', 'auth_me', 'login'],
     ['POST', '/logout', 'auth_logout', 'login'],
 

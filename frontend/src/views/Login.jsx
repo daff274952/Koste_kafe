@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { api, setToken } from '../lib/api.js'
+import { useInstall } from '../lib/pwa.js'
+import logo from '../assets/logo.webp'
 
 const EMAIL_KEY = 'kasir.lastEmail'
 const readEmail = () => { try { return localStorage.getItem(EMAIL_KEY) || '' } catch { return '' } }
@@ -25,6 +27,7 @@ export default function Login({ onLogin }) {
   const [err, setErr] = useState('')
   const [fieldErr, setFieldErr] = useState({})
   const [busy, setBusy] = useState(false)
+  const install = useInstall()
 
   const submit = async (e) => {
     e.preventDefault()
@@ -58,15 +61,14 @@ export default function Login({ onLogin }) {
     <div className="login">
       <div className="login-box">
         <aside className="login-brand" aria-hidden="true">
-          <div className="logo">K</div>
+          <img src={logo} alt="" />
           <div>
-            <h2>Kafe K</h2>
             <p>Kasir, stok bahan, promo, dan laporan dalam satu layar.</p>
           </div>
         </aside>
 
         <form onSubmit={submit} noValidate>
-          <div className="logo login-mlogo" aria-hidden="true">K</div>
+          <div className="login-mlogo"><img src={logo} alt="Koste Cafe" /></div>
           <div>
             <h1>Masuk ke kasir</h1>
             <p className="login-sub">Gunakan akun yang diberikan admin.</p>
@@ -104,6 +106,11 @@ export default function Login({ onLogin }) {
           {err && <p className="err" role="alert">{err}</p>}
 
           <button className="add" disabled={busy}>{busy ? 'Memproses…' : 'Masuk'}</button>
+
+          <div className="login-links">
+            <a href="#beranda">Kembali ke halaman utama</a>
+            {install && <button type="button" onClick={install}>Pasang aplikasi</button>}
+          </div>
 
           {DEMO.length > 0 && (
             <div className="hint">
