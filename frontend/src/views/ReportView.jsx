@@ -2,28 +2,79 @@ import { useEffect, useState } from 'react'
 import { useApp } from '../store.js'
 import { api } from '../lib/api.js'
 import { daysAgo, pct, rp, today } from '../lib/calc.js'
+import { exportReport } from '../lib/reportExcel.js'
 
 const RANGES = [
   ['today', 'Hari ini', () => [today(), today()]],
   ['7', '7 hari', () => [daysAgo(6), today()]],
   ['30', '30 hari', () => [daysAgo(29), today()]],
-  ['month', 'Bulan ini', () => { const d = new Date(); return [`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`, today()] }],
+  ['month', 'Bulanan', null],
   ['all', 'Semua', () => [null, today()]],
 ]
+
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const monthName = (d) => d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
+
+/**
+ * Bulan ke-`offset` dari sekarang (0 = bulan ini, -1 = bulan lalu) dan pembandingnya di bulan sebelumnya.
+ * Bulan yang masih berjalan dibandingkan dengan tanggal yang sama bulan lalu, supaya adil.
+ */
+function monthRange(offset) {
+  const now = new Date()
+  const y = now.getFullYear(), m = now.getMonth() + offset
+  const first = new Date(y, m, 1), last = offset === 0 ? now : new Date(y, m + 1, 0)
+  const prevLast = new Date(y, m, 0)
+  if (offset === 0 && now.getDate() < prevLast.getDate()) prevLast.setDate(now.getDate())
+  return { label: monthName(first), from: ymd(first), to: ymd(last), prevFrom: ymd(new Date(y, m - 1, 1)), prevTo: ymd(prevLast), prevLabel: offset === 0 ? `1–${prevLast.getDate()} ${monthName(prevLast)}` : monthName(prevLast) }
+}
+
+function Compare({ now, prev, label }) {
+  if (!prev) return <small className="cmp">Belum ada data {label}</small>
+  if (prev < 0 || now < 0) return <small className="cmp">{rp(prev)} di {label}</small>
+  const d = Math.round((now - prev) / Math.abs(prev) * 100)
+  return <small className="cmp">{d === 0 ? 'Sama dengan' : `${d > 0 ? 'Naik' : 'Turun'} ${Math.abs(d)}% dari`} {label}</small>
+}
+
+const GroupTable = ({ title, rows }) => (
+  <div>
+    <div className="rh">{title}</div>
+    <table className="tb">
+      <thead><tr><th>{title}</th><th className="n">Transaksi</th><th className="n">Uang masuk</th></tr></thead>
+      <tbody>{rows.map((x) => <tr key={x.name}><td className="nm">{x.name}</td><td className="n" data-l="Transaksi">{x.orders}</td><td className="n" data-l="Uang masuk">{rp(x.total)}</td></tr>)}</tbody>
+    </table>
+  </div>
+)
 
 export default function ReportView() {
   const { toast, settings } = useApp()
   const [r, setR] = useState('today')
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
+  const [offset, setOffset] = useState(0)
+  const [prev, setPrev] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const month = r === 'month' ? monthRange(offset) : null
 
   useEffect(() => {
-    const [from, to] = RANGES.find((x) => x[0] === r)[2]()
-    setErr('')
-    api('/reports', { query: { from, to } }).then(setData).catch((e) => setErr(e.message))
-  }, [r])
+    let old = false // jawaban untuk pilihan sebelumnya diabaikan
+    const m = r === 'month' ? monthRange(offset) : null
+    const [from, to] = m ? [m.from, m.to] : RANGES.find((x) => x[0] === r)[2]()
+    setErr(''); setData(null); setPrev(null)
+    Promise.all([api('/reports', { query: { from, to } }), m && api('/reports', { query: { from: m.prevFrom, to: m.prevTo } })])
+      .then(([d, p]) => { if (!old) { setData(d); setPrev(p) } })
+      .catch((e) => { if (!old) setErr(e.message) })
+    return () => { old = true }
+  }, [r, offset])
 
-  const label = RANGES.find((x) => x[0] === r)[1]
+  const label = month ? month.label : RANGES.find((x) => x[0] === r)[1]
+  const toExcel = async () => {
+    setBusy(true)
+    try {
+      const orders = await api('/reports/orders', { query: { from: data.from, to: data.to } })
+      exportReport({ data, orders, settings, label, file: month ? `Laporan ${label}` : `Laporan ${data.from} sampai ${data.to}` })
+      toast('File Excel diunduh')
+    } catch (e) { toast(e.message) } finally { setBusy(false) }
+  }
   const s = data?.summary
   const copy = () => {
     if (!data) return
@@ -39,14 +90,21 @@ export default function ReportView() {
 
   return (
     <section>
-      <div className="top" style={{ marginBottom: 8 }}><h1>Laporan Laba &amp; HPP</h1><div className="tr"><button className="btn2" onClick={copy}>Salin ringkasan</button></div></div>
+      <div className="top" style={{ marginBottom: 8 }}><h1>Laporan Laba &amp; HPP</h1><div className="tr"><button className="btn2" onClick={copy} disabled={!data}>Salin ringkasan</button><button className="addm" onClick={toExcel} disabled={!data || busy}>{busy ? 'Menyiapkan…' : 'Ekspor Excel'}</button></div></div>
       <div className="fl">{RANGES.map(([k, l]) => <button key={k} aria-pressed={r === k} onClick={() => setR(k)}>{l}</button>)}</div>
+      {month && (
+        <div className="mnav">
+          <button className="btn2" onClick={() => setOffset(offset - 1)} aria-label="Bulan sebelumnya">‹</button>
+          <b aria-live="polite">{label}</b>
+          <button className="btn2" onClick={() => setOffset(offset + 1)} disabled={offset >= 0} aria-label="Bulan berikutnya">›</button>
+        </div>
+      )}
       {err && <p className="err">{err}</p>}
-      {!data ? <div className="eb">Memuat laporan…</div> : (
+      {!data ? !err && <div className="eb">Memuat laporan…</div> : (
         <>
           <div className="kp">
-            <div className={'st hero' + (s.profit < 0 ? ' neg' : '')}><small>Laba kotor · {label}</small><div className="rp">{rp(s.profit)}</div></div>
-            <div className="st"><small>Penjualan bersih</small><div className="rp">{rp(s.net)}</div></div>
+            <div className={'st hero' + (s.profit < 0 ? ' neg' : '')}><small>Laba kotor · {label}</small><div className="rp">{rp(s.profit)}</div>{month && prev && <Compare now={s.profit} prev={prev.summary.profit} label={month.prevLabel} />}</div>
+            <div className="st"><small>Penjualan bersih</small><div className="rp">{rp(s.net)}</div>{month && prev && <Compare now={s.net} prev={prev.summary.net} label={month.prevLabel} />}</div>
             <div className="st"><small>HPP</small><div className="rp">{rp(s.hpp)}</div></div>
             <div className={'st' + (s.margin < 0 ? ' neg' : '')}><small>Margin laba</small><div>{pct(s.margin)}</div></div>
             <div className="st"><small>Transaksi</small><div>{s.orders}</div></div>
@@ -73,6 +131,20 @@ export default function ReportView() {
             </div>
             <div className="xl">{series.map((b, i) => <span key={b.key}>{i % every === 0 ? b.label : ''}</span>)}</div>
           </div>
+
+          {month && s.orders > 0 && (
+            <>
+              <div className="rh">Rekap per hari</div>
+              <table className="tb">
+                <thead><tr><th>Tanggal</th><th className="n">Transaksi</th><th className="n">Penjualan bersih</th><th className="n">HPP</th><th className="n">Laba</th><th className="n">Pajak</th></tr></thead>
+                <tbody>{series.filter((d) => d.orders).map((d) => (
+                  <tr key={d.key}><td className="nm">{d.label}</td><td className="n" data-l="Transaksi">{d.orders}</td><td className="n" data-l="Penjualan bersih">{rp(d.net)}</td>
+                    <td className="n" data-l="HPP">{rp(d.hpp)}</td><td className={'n' + (d.profit < 0 ? ' neg' : '')} data-l="Laba">{rp(d.profit)}</td><td className="n" data-l="Pajak">{rp(d.tax)}</td></tr>
+                ))}</tbody>
+              </table>
+            </>
+          )}
+          {s.orders > 0 && <div className="g2"><GroupTable title="Metode pembayaran" rows={data.payments} /><GroupTable title="Kasir" rows={data.cashiers} /></div>}
 
           <div className="rh">Laba per menu</div>
           <table className="tb">

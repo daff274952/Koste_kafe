@@ -24,13 +24,22 @@ function reports_index(): void
         $series[$d->format($keyFormat)] = [
             'key' => $d->format($keyFormat),
             'label' => $monthly ? $month.' '.$d->format('y') : $d->format('j').' '.$month,
+            'gross' => 0,
+            'discount' => 0,
             'net' => 0,
+            'hpp' => 0.0,
             'profit' => 0,
+            'tax' => 0,
+            'total' => 0,
             'orders' => 0,
         ];
     }
     foreach ($orders as $o) {
         $key = date($keyFormat, strtotime($o['created_at']));
+        foreach (['discount', 'hpp', 'tax', 'total'] as $c) {
+            $series[$key][$c] += $o[$c];
+        }
+        $series[$key]['gross'] += $o['subtotal'];
         $series[$key]['net'] += $o['subtotal'] - $o['discount'];
         $series[$key]['profit'] += $o['subtotal'] - $o['discount'] - $o['hpp'];
         $series[$key]['orders']++;
@@ -75,8 +84,59 @@ function reports_index(): void
         ],
         'series' => array_values($series),
         'per_menu' => $perMenu,
+        'payments' => group_orders($orders, 'payment_method'),
+        'cashiers' => group_orders($orders, 'cashier_name'),
         'hpp_table' => hpp_table(),
     ]);
+}
+
+/** Jumlah transaksi dan uang diterima (termasuk pajak) per metode bayar atau per kasir. */
+function group_orders(array $orders, string $column): array
+{
+    $out = [];
+    foreach ($orders as $o) {
+        $out[$o[$column]] ??= ['name' => $o[$column], 'orders' => 0, 'total' => 0];
+        $out[$o[$column]]['orders']++;
+        $out[$o[$column]]['total'] += $o['total'];
+    }
+    usort($out, fn ($a, $b) => $b['total'] <=> $a['total']);
+
+    return $out;
+}
+
+const MAKS_HARI_EKSPOR = 93;
+
+/** Daftar transaksi beserta itemnya untuk ekspor Excel. */
+function reports_orders(): void
+{
+    $from = query_date('from') ?? fail('Tanggal awal wajib diisi.', 422, 'from');
+    $to = query_date('to') ?? fail('Tanggal akhir wajib diisi.', 422, 'to');
+    if ($from > $to) {
+        fail('Tanggal awal harus sebelum tanggal akhir.', 422, 'from');
+    }
+    if ((new DateTimeImmutable($from))->diff(new DateTimeImmutable($to))->days >= MAKS_HARI_EKSPOR) {
+        fail('Ekspor maksimal '.MAKS_HARI_EKSPOR.' hari. Pilih laporan bulanan.', 422, 'from');
+    }
+    $range = ["$from 00:00:00", "$to 23:59:59"];
+    $out = [];
+    foreach (rows('SELECT id, number, created_at, cashier_name, customer_name, payment_method, promo_code, subtotal, discount, tax, total, hpp FROM orders WHERE created_at BETWEEN ? AND ? ORDER BY id', $range) as $o) {
+        $out[$o['id']] = ['hpp' => (float) $o['hpp'], 'items' => []] + $o;
+    }
+    $items = rows('SELECT i.order_id, i.menu_name, i.options, i.note, i.qty, i.unit_price, i.subtotal, i.unit_hpp FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.created_at BETWEEN ? AND ? ORDER BY i.id', $range);
+    foreach ($items as $i) {
+        if (isset($out[$i['order_id']])) {
+            $out[$i['order_id']]['items'][] = [
+                'menu_name' => $i['menu_name'],
+                'options_label' => options_label(json_decode($i['options'] ?? '[]', true) ?: []),
+                'note' => $i['note'],
+                'qty' => $i['qty'],
+                'unit_price' => $i['unit_price'],
+                'subtotal' => $i['subtotal'],
+                'hpp' => round($i['unit_hpp'] * $i['qty'], 2),
+            ];
+        }
+    }
+    json(array_values($out));
 }
 
 /** HPP per porsi setiap menu. Menu dengan resep panas dan dingin tampil dua baris. */

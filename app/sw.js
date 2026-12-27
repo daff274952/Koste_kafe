@@ -1,7 +1,7 @@
 // Service worker Koste Cafe. Dibuat ulang setiap "npm run build" dari frontend/sw.template.js.
 const PREFIX = 'koste:' + new URL('./', self.location).pathname + ':'
-const CACHE = PREFIX + '77751fcd39'
-const FILES = ['./', 'manifest.json', 'icons/icon-192.png', 'icons/favicon-32.png', 'assets/mark-CCoHLCdD.webp', 'assets/logo-DIMnoXWg.webp', 'assets/index-B3auC11y.css', 'assets/index-DY-9oz9C.js']
+const CACHE = PREFIX + '43ec1ea3fa'
+const FILES = ['./', 'manifest.json', 'icons/icon-192.png', 'icons/favicon-32.png', 'assets/logo-DIMnoXWg.webp', 'assets/mark-CCoHLCdD.webp', 'assets/index-CAP6uZ6E.css', 'assets/index-BydfqKAu.js']
 const url = (p) => new URL(p, self.location).href
 const HOME = url('./')
 const PROFILE = url('api/profile')

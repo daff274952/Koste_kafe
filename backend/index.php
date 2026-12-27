@@ -53,6 +53,7 @@ $routes = [
     ['DELETE', '/orders/{id}', 'orders_destroy', 'admin'],
 
     ['GET', '/reports', 'reports_index', 'superadmin'],
+    ['GET', '/reports/orders', 'reports_orders', 'superadmin'],
     ['GET', '/settings', 'settings_show', 'login'],
     ['PUT', '/settings', 'settings_update', 'superadmin'],
 

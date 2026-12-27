@@ -415,7 +415,7 @@ sudo tail -n 50 /var/log/nginx/koste-error.log
 
 ## Hak akses
 
-- **Super Admin**: semua fitur — laporan laba & HPP, catatan aktivitas, kelola bahan dan harga beli, koreksi stok, promo, setelan kafe, pengguna, serta semua hak Admin.
+- **Super Admin**: semua fitur — laporan laba & HPP (termasuk laporan bulanan dan ekspor Excel), catatan aktivitas, kelola bahan dan harga beli, koreksi stok, promo, setelan kafe, pengguna, serta semua hak Admin.
 - **Admin**: kelola kategori dan menu (tambah/ubah/hapus, foto, resep, pilihan pembeli) **menambah** stok bahan, dan menghapus transaksi, serta semua hak Kasir. Tidak bisa membuka laporan.
 - **Kasir**: berjualan (menu, tagihan, promo, pembayaran, struk), melihat stok, riwayat transaksi, dan mengubah transaksi (tidak bisa menghapus).
 
@@ -457,7 +457,8 @@ Semua endpoint diawali `/api` dan (kecuali login dan profile) butuh header `Auth
 | GET | /orders/{id} | semua | detail struk |
 | PUT · DELETE | /orders/{id} | semua · admin | ubah / hapus transaksi (stok bahan ikut disesuaikan) |
 | POST | /orders | semua | checkout — lihat contoh di bawah |
-| GET | /reports?from=&to= | super admin | ringkasan, grafik, laba per menu, HPP per porsi |
+| GET | /reports?from=&to= | super admin | ringkasan, grafik, rekap per hari, metode bayar, kasir, laba per menu, HPP per porsi |
+| GET | /reports/orders?from=&to= | super admin | transaksi beserta item untuk ekspor Excel (maks. 93 hari) |
 | GET · PUT | /settings | semua · super admin | nama kafe, alamat, pajak, catatan struk, isi halaman profil |
 | GET · POST · DELETE | /users · /users/{id} | super admin | pengguna |
 | PUT | /users/{id}/password | super admin | `{password}` atur ulang kata sandi pengguna lain |
