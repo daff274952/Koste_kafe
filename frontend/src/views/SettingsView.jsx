@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { useApp } from '../store.js'
 import { api } from '../lib/api.js'
 import { ROLES } from '../lib/calc.js'
+import PasswordForm from '../components/PasswordForm.jsx'
+import ActivityList from '../components/ActivityList.jsx'
 
 export default function SettingsView() {
   const { isSuper, settings, setSettings, user, logout, toast } = useApp()
@@ -10,6 +12,8 @@ export default function SettingsView() {
   const [nu, setNu] = useState({ name: '', email: '', password: '', role: 'kasir' })
   const [err, setErr] = useState('')
   const [armed, setArmed] = useState(null)
+  const [pwFor, setPwFor] = useState(null) // 'me' atau id pengguna
+  const samples = users.filter((u) => u.email.endsWith('@kafe.test'))
 
   useEffect(() => { if (isSuper) api('/users').then(setUsers).catch((e) => toast(e.message)) }, [isSuper, toast])
 
@@ -30,7 +34,9 @@ export default function SettingsView() {
   return (
     <section>
       <h1 style={{ fontSize: 22, fontWeight: 600 }}>Setelan</h1>
-      <div className="ul"><div><span><b>{user.name}</b><br /><small>{user.email} · {ROLES[user.role]}</small></span><button className="btn2" onClick={logout}>Keluar</button></div></div>
+      <div className="ul"><div><span><b>{user.name}</b><br /><small>{user.email} · {ROLES[user.role]}</small></span><span className="ub"><button className="btn2" onClick={() => setPwFor('me')}>Ganti sandi</button><button className="btn2" onClick={logout}>Keluar</button></span></div></div>
+      {pwFor === 'me' && <PasswordForm onDone={() => setPwFor(null)} />}
+      {samples.length > 0 && <p className="warnbox" role="alert"><b>Akun contoh masih aktif:</b> {samples.map((u) => u.email).join(', ')}. Kata sandinya tertulis di panduan, jadi orang lain bisa masuk. Buat akun sendiri, lalu hapus akun ini.</p>}
       {isSuper ? (
         <>
           <form className="form" onSubmit={save}>
@@ -51,18 +57,20 @@ export default function SettingsView() {
           <div className="ul">
             {users.map((u) => (
               <div key={u.id}><span><b>{u.name}</b><br /><small>{u.email} · {ROLES[u.role]}</small></span>
-                {u.id !== user.id && <button className="btn2" onClick={() => delUser(u.id)}>{armed === u.id ? 'Yakin hapus?' : 'Hapus'}</button>}
+                {u.id !== user.id && <span className="ub"><button className="btn2" onClick={() => setPwFor(u.id)}>Atur sandi</button><button className="btn2" onClick={() => delUser(u.id)}>{armed === u.id ? 'Yakin hapus?' : 'Hapus'}</button></span>}
               </div>
             ))}
           </div>
+          {users.some((u) => u.id === pwFor) && <PasswordForm key={pwFor} target={users.find((u) => u.id === pwFor)} onDone={() => setPwFor(null)} />}
           <form className="form" onSubmit={addUser}>
             <b>Tambah pengguna</b>
             <label>Nama<input value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} required maxLength={40} /></label>
             <label>Email<input type="email" value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} required /></label>
-            <label>Kata sandi (min. 6)<input type="password" value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} required minLength={6} autoComplete="new-password" /></label>
+            <label>Kata sandi (min. 8)<input type="password" value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} required minLength={8} maxLength={72} autoComplete="new-password" /></label>
             <label>Peran<select className="psel" value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value })}>{Object.entries(ROLES).reverse().map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
             <button className="btn2" type="submit">Tambah</button>
           </form>
+          <ActivityList />
         </>
       ) : <p className="ro" style={{ marginTop: 14 }}>Setelan kafe dan pengguna hanya bisa diubah oleh super admin.</p>}
     </section>

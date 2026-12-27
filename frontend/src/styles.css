@@ -344,3 +344,7 @@ table.tb{width:100%;border-collapse:collapse;background:var(--card);border-radiu
 @media(prefers-reduced-motion:no-preference){html:has(.lp){scroll-behavior:smooth}}
 @media(max-width:760px){.lp-hero,.lp-about>div,.lp-group{grid-template-columns:minmax(0,1fr)}.lp-logo{max-width:440px;margin:0 auto}}
 @media(max-width:560px){.lp-top nav a:not(.lp-login){display:none}}
+
+/* ---- keamanan akun ---- */
+.ub{display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.warnbox{margin:12px 0;padding:12px 14px;border-radius:12px;font-size:13px;background:light-dark(#fdecec,#3a1f1f);color:light-dark(#8f1f1f,#ffb4b4)}

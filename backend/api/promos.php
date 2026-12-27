@@ -9,20 +9,27 @@ function promos_index(): void
 function promos_store(): void
 {
     $id = insert('promos', promo_input() + ['created_at' => now(), 'updated_at' => now()]);
-    json(promo_json(find_or_fail('promos', $id)), 201);
+    $promo = promo_json(find_or_fail('promos', $id));
+    log_activity("Promo {$promo['code']} ditambahkan: {$promo['description']}");
+    json($promo, 201);
 }
 
 function promos_update(int $id): void
 {
-    find_or_fail('promos', $id);
+    $old = promo_json(find_or_fail('promos', $id));
     update('promos', $id, promo_input($id) + ['updated_at' => now()]);
-    json(promo_json(find_or_fail('promos', $id)));
+    $promo = promo_json(find_or_fail('promos', $id));
+    if ($c = changes($old, $promo, ['code' => 'kode', 'description' => 'isi', 'is_active' => 'aktif'])) {
+        log_activity("Promo {$old['code']} diubah: $c");
+    }
+    json($promo);
 }
 
 function promos_destroy(int $id): void
 {
-    find_or_fail('promos', $id);
+    $old = find_or_fail('promos', $id);
     q('DELETE FROM promos WHERE id = ?', [$id]);
+    log_activity("Promo {$old['code']} dihapus");
     no_content();
 }
 

@@ -46,8 +46,7 @@ export default function Login({ onLogin }) {
       setToken(r.token)
       await onLogin(r.user)
     } catch (ex) {
-      if (ex.status === 429) setErr('Terlalu banyak percobaan. Tunggu 1 menit lalu coba lagi.')
-      else setErr(ex.message)
+      setErr(ex.message)
       setPassword('')
     } finally {
       setBusy(false)

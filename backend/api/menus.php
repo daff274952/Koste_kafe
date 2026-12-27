@@ -15,6 +15,7 @@ function menus_store(): void
         $sort = (int) value('SELECT MAX(sort) FROM menus') + 1;
         $id = insert('menus', $menu + ['sort' => $sort, 'created_at' => now(), 'updated_at' => now()]);
         save_recipe($id, $recipe, $recipeHot);
+        log_activity("Menu {$menu['name']} ditambahkan, harga ".rupiah($menu['price']));
 
         return $id;
     });
@@ -25,17 +26,41 @@ function menus_update(int $id): void
 {
     find_or_fail('menus', $id);
     [$menu, $recipe, $recipeHot] = menu_input($id);
-    transaction(function () use ($id, $menu, $recipe, $recipeHot) {
+    $old = load_menus([$id])[$id];
+    transaction(function () use ($id, $menu, $recipe, $recipeHot, $old) {
         update('menus', $id, $menu + ['updated_at' => now()]);
         save_recipe($id, $recipe, $recipeHot);
+        if ($c = changes(menu_summary($old), menu_summary(load_menus([$id])[$id]), ['name' => 'nama', 'price' => 'harga', 'hot' => 'harga panas', 's' => 'selisih S', 'l' => 'selisih L', 'active' => 'aktif', 'recipe' => 'resep', 'recipe_hot' => 'resep panas'])) {
+            log_activity("Menu {$old['name']} diubah: $c");
+        }
     });
     json(menu_json(load_menus([$id])[$id]));
+}
+
+/** Nilai menu yang dicatat di catatan aktivitas. */
+function menu_summary(array $m): array
+{
+    $names = array_column(rows('SELECT id, name FROM ingredients'), 'name', 'id');
+    $recipe = fn (array $list) => implode(' + ', array_map(fn ($r) => $names[$r['ingredient_id']].' '.num($r['qty']), $list));
+    $o = $m['options'];
+
+    return [
+        'name' => $m['name'],
+        'price' => rupiah($m['price']),
+        'hot' => $o['price_hot'] === null ? null : rupiah($o['price_hot']),
+        's' => $o['size'] ? num($o['size_s']) : null,
+        'l' => $o['size'] ? num($o['size_l']) : null,
+        'active' => (bool) $m['is_active'],
+        'recipe' => $recipe($m['recipe']),
+        'recipe_hot' => $recipe($m['recipe_hot']),
+    ];
 }
 
 function menus_destroy(int $id): void
 {
     $menu = find_or_fail('menus', $id);
     q('DELETE FROM menus WHERE id = ?', [$id]);
+    log_activity("Menu {$menu['name']} dihapus, harga ".rupiah($menu['price']));
     delete_photo($menu['image_path']);
     no_content();
 }

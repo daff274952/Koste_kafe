@@ -4,3 +4,6 @@ node_modules
 /backend/uploads/menus/*
 !/backend/uploads/menus/.gitkeep
 .claude
+/invoice/
+/*.xlsx
+/~$*

@@ -62,7 +62,7 @@ function body(): array
         if (is_array($v)) {
             return array_combine(array_keys($v), array_map($clean, $v, array_keys($v)));
         }
-        if (! is_string($v) || $k === 'password') {
+        if (! is_string($v) || in_array($k, ['password', 'current_password'], true)) {
             return $v;
         }
         $v = trim($v);

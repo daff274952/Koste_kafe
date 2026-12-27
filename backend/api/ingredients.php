@@ -25,14 +25,18 @@ function ingredients_store(): void
 
 function ingredients_update(int $id): void
 {
-    find_or_fail('ingredients', $id);
+    $old = find_or_fail('ingredients', $id);
     $data = ingredient_input($id);
-    transaction(function () use ($id, $data) {
+    transaction(function () use ($id, $data, $old) {
         $before = (float) value('SELECT stock FROM ingredients WHERE id = ? FOR UPDATE', [$id]);
         update('ingredients', $id, $data + ['updated_at' => now()]);
         $diff = round($data['stock'] - $before, 2);
         if ($diff != 0) {
             log_stock($id, 'adjust', $diff, $data['stock'], 'Diubah lewat formulir');
+        }
+        $numbers = fn ($i) => array_map(fn ($k) => num((float) $i[$k]), ['price' => 'purchase_price', 'qty' => 'purchase_qty', 'min' => 'min_stock']) + ['name' => $i['name'], 'unit' => $i['unit']];
+        if ($c = changes($numbers($old), $numbers($data), ['name' => 'nama', 'unit' => 'satuan', 'price' => 'harga beli', 'qty' => 'jumlah beli', 'min' => 'batas menipis'])) {
+            log_activity("Bahan {$old['name']} diubah: $c");
         }
     });
     json(ingredient_by_id($id));
@@ -40,12 +44,13 @@ function ingredients_update(int $id): void
 
 function ingredients_destroy(int $id): void
 {
-    find_or_fail('ingredients', $id);
+    $old = find_or_fail('ingredients', $id);
     $used = array_column(rows('SELECT DISTINCT m.id, m.name FROM menus m JOIN menu_ingredient mi ON mi.menu_id = m.id WHERE mi.ingredient_id = ? ORDER BY m.id', [$id]), 'name');
     if ($used) {
         fail('Masih dipakai di resep '.implode(', ', $used).'. Hapus dari resep dulu.');
     }
     q('DELETE FROM ingredients WHERE id = ?', [$id]);
+    log_activity("Bahan {$old['name']} dihapus (sisa stok ".num((float) $old['stock'])." {$old['unit']})");
     no_content();
 }
 
@@ -140,11 +145,12 @@ function ingredient_json(array $i): array
         'unit' => $i['unit'],
         'stock' => $stock,
         'min_stock' => (float) $i['min_stock'],
-        'purchase_price' => (float) $i['purchase_price'],
-        'purchase_qty' => (float) $i['purchase_qty'],
-        'unit_cost' => round(unit_cost($i), 4),
         'level' => $stock <= 0 ? 'out' : ($stock <= $i['min_stock'] ? 'low' : 'ok'),
         'used_in' => $i['used_in'],
         'sort' => $i['sort'],
-    ];
+    ] + (has_role('superadmin') ? [ // harga beli tidak dikirim ke kasir dan admin
+        'purchase_price' => (float) $i['purchase_price'],
+        'purchase_qty' => (float) $i['purchase_qty'],
+        'unit_cost' => round(unit_cost($i), 4),
+    ] : []);
 }

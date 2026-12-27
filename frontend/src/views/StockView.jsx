@@ -108,7 +108,7 @@ export default function StockView() {
             <div className="pic" style={{ fontWeight: 600, color: 'var(--br)' }}>{UNITS[b.unit]}</div>
             <div>
               <b>{b.name}<span className={'sb ' + b.level}>{LV[b.level]}</span></b>
-              <small>batas {fq(b.min_stock)} {b.unit} · dipakai di {b.used_in ?? 0} menu · {b.unit_cost ? rpc(b.unit_cost) + '/' + b.unit : <span style={{ color: '#d9761f' }}>harga beli belum diisi</span>}</small>
+              <small>batas {fq(b.min_stock)} {b.unit} · dipakai di {b.used_in ?? 0} menu{isSuper && <> · {b.unit_cost ? rpc(b.unit_cost) + '/' + b.unit : <span style={{ color: '#d9761f' }}>harga beli belum diisi</span>}</>}</small>
             </div>
             {isSuper ? (
               <div className="sq">

@@ -60,9 +60,13 @@ function settings_update(): void
         'instagram' => $v->text('instagram', 'Instagram', 31, false),
     ];
     $v->check();
-    transaction(function () use ($data) {
+    $old = all_settings();
+    transaction(function () use ($data, $old) {
         foreach ($data as $key => $value) {
             q('INSERT INTO settings (`key`, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$key, (string) $value]);
+        }
+        if ($c = changes($old, all_settings(), ['cafe_name' => 'nama', 'address' => 'alamat', 'tax_rate' => 'pajak', 'receipt_footer' => 'catatan struk', 'about' => 'tentang', 'hours' => 'jam buka', 'whatsapp' => 'WhatsApp', 'instagram' => 'Instagram'])) {
+            log_activity("Setelan diubah: $c");
         }
     });
     json(all_settings());

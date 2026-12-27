@@ -20,6 +20,8 @@ import SettingsView from './views/SettingsView.jsx'
 
 const lineKey = (l) => [l.menu_id, l.mood, l.size, l.sugar, l.ice].join('|')
 
+const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+
 export default function App() {
   const [user, setUser] = useState(null)
   const [booting, setBooting] = useState(!!getToken())
@@ -40,6 +42,7 @@ export default function App() {
   const [form, setForm] = useState(null) // {type:'menu'|'cat'|'ing'|'promo', id}
   const [toastMsg, setToastMsg] = useState('')
   const toastTimer = useRef()
+  const payRequest = useRef(null)
 
   const toast = useCallback((m) => {
     setToastMsg(m)
@@ -102,16 +105,18 @@ export default function App() {
   const clearBill = () => { setBill([]); setPromoId(null); setCash(''); setCustomer('') }
 
   const checkout = async () => {
-    const order = await api('/orders', {
-      method: 'POST',
-      body: {
-        items: bill.map(({ menu_id, qty, mood, size, sugar, ice, note }) => ({ menu_id, qty, mood, size, sugar, ice, note })),
-        promo_id: promoId,
-        payment_method: method,
-        cash_received: method === 'Tunai' ? Math.round(+cash || 0) : null,
-        customer_name: customer.trim() || null,
-      },
-    })
+    const body = {
+      items: bill.map(({ menu_id, qty, mood, size, sugar, ice, note }) => ({ menu_id, qty, mood, size, sugar, ice, note })),
+      promo_id: promoId,
+      payment_method: method,
+      cash_received: method === 'Tunai' ? Math.round(+cash || 0) : null,
+      customer_name: customer.trim() || null,
+    }
+    // Tagihan sama yang dikirim ulang (mis. setelah internet putus) memakai kode yang sama, jadi server tidak membuat struk kedua.
+    const key = JSON.stringify(body)
+    if (payRequest.current?.key !== key) payRequest.current = { key, id: randomId() }
+    const order = await api('/orders', { method: 'POST', body: { ...body, request_id: payRequest.current.id } })
+    payRequest.current = null
     clearBill(); setBillOpen(false); setReceipt(order)
     const [ings] = await Promise.all([api('/ingredients'), loadMenus()])
     setIngredients(ings)

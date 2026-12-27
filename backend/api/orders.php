@@ -50,6 +50,10 @@ function orders_store(): void
     $promoId = $v->int('promo_id', 'Promo', false);
     $cash = $v->int('cash_received', 'Uang diterima', false);
     $customer = $v->text('customer_name', 'Nama pelanggan', 60, false);
+    $requestId = $v->text('request_id', 'Kode permintaan', 32, false);
+    if ($requestId !== null && ! preg_match('/^[0-9a-f]{32}$/D', $requestId)) {
+        $v->error('request_id', 'Kode permintaan tidak valid.');
+    }
     $list = is_array($body['items'] ?? null) ? $body['items'] : [];
     if (! $list) {
         $v->error('items', 'Tagihan masih kosong.');
@@ -71,7 +75,25 @@ function orders_store(): void
         $i->check();
     }
 
-    $id = transaction(fn () => checkout($items, $promoId, $method, $cash, $customer));
+    try {
+        $id = transaction(function () use ($items, $promoId, $method, $cash, $customer, $requestId) {
+            if ($requestId === null) {
+                return checkout($items, $promoId, $method, $cash, $customer);
+            }
+            q('INSERT INTO order_requests (request_id, created_at) VALUES (?, ?)', [$requestId, now()]);
+            $id = checkout($items, $promoId, $method, $cash, $customer);
+            q('UPDATE order_requests SET order_id = ? WHERE request_id = ?', [$id, $requestId]);
+
+            return $id;
+        });
+    } catch (PDOException $e) {
+        // Permintaan yang sama sudah tersimpan (mis. jawaban pertama hilang karena internet putus): kirim struk yang sama.
+        $id = $requestId === null || ($e->errorInfo[1] ?? 0) !== 1062 ? null
+            : value('SELECT o.id FROM order_requests r JOIN orders o ON o.id = r.order_id WHERE r.request_id = ? AND o.user_id = ?', [$requestId, current_user()['id']]);
+        if ($id === null) {
+            throw $e;
+        }
+    }
     json(order_json(with_items([find_or_fail('orders', $id)])[0]), 201);
 }
 
@@ -250,6 +272,7 @@ function orders_update(int $id): void
         if ($cash !== null && $cash < $total) {
             fail('Uang diterima kurang dari total.', 422, 'cash_received');
         }
+        $before = order_summary($order, $items);
         move_order_stock($order, $need, 'diubah');
         update('orders', $id, [
             'customer_name' => $customer,
@@ -263,6 +286,10 @@ function orders_update(int $id): void
             'hpp' => round($hpp, 2),
             'updated_at' => now(),
         ]);
+        $new = with_items([find_or_fail('orders', $id)])[0];
+        if ($before !== $after = order_summary($new, $new['items'])) {
+            log_activity("Struk #{$order['number']} diubah. Sebelum: $before. Sesudah: $after");
+        }
     });
     json(order_json(with_items([find_or_fail('orders', $id)])[0]));
 }
@@ -277,9 +304,19 @@ function orders_destroy(int $id): void
         // Ingat nomornya supaya tidak dipakai lagi oleh transaksi berikutnya.
         q("INSERT INTO settings (`key`, value) VALUES ('last_order_number', ?)
            ON DUPLICATE KEY UPDATE value = GREATEST(CAST(value AS UNSIGNED), VALUES(value) + 0)", [$order['number']]);
+        $items = rows('SELECT * FROM order_items WHERE order_id = ? ORDER BY id', [$id]);
+        log_activity("Struk #{$order['number']} dihapus: ".order_summary($order, $items).", kasir {$order['cashier_name']}, tanggal {$order['created_at']}");
         q('DELETE FROM orders WHERE id = ?', [$id]);
     });
     no_content();
+}
+
+/** Isi transaksi dalam satu baris untuk catatan aktivitas. */
+function order_summary(array $o, array $items): string
+{
+    $list = array_map(fn ($i) => "{$i['qty']}× {$i['menu_name']}".($i['note'] ? " ({$i['note']})" : ''), $items);
+
+    return rupiah($o['total'])." {$o['payment_method']}, ".implode(', ', $list).($o['customer_name'] ? ", pelanggan {$o['customer_name']}" : '');
 }
 
 /** Diskon untuk subtotal baru. Bila promonya sudah dihapus, diskon lama disesuaikan sebanding. */
@@ -363,7 +400,9 @@ function with_items(array $orders): array
 
 function order_json(array $o): array
 {
-    return [
+    $super = has_role('superadmin'); // HPP tidak dikirim ke kasir dan admin
+
+    return ($super ? ['hpp' => (float) $o['hpp']] : []) + [
         'id' => $o['id'],
         'number' => $o['number'],
         'created_at' => iso($o['created_at']),
@@ -378,12 +417,11 @@ function order_json(array $o): array
         'total' => $o['total'],
         'cash_received' => $o['cash_received'],
         'change' => $o['change_amount'],
-        'hpp' => (float) $o['hpp'],
         'item_count' => array_sum(array_column($o['items'], 'qty')),
-        'items' => array_map(function ($it) {
+        'items' => array_map(function ($it) use ($super) {
             $options = $it['options'] === null ? null : json_decode($it['options'], true);
 
-            return [
+            return ($super ? ['unit_hpp' => (float) $it['unit_hpp']] : []) + [
                 'id' => $it['id'],
                 'menu_id' => $it['menu_id'],
                 'menu_name' => $it['menu_name'],
@@ -392,7 +430,6 @@ function order_json(array $o): array
                 'note' => $it['note'],
                 'qty' => $it['qty'],
                 'unit_price' => $it['unit_price'],
-                'unit_hpp' => (float) $it['unit_hpp'],
                 'subtotal' => $it['subtotal'],
             ];
         }, $o['items']),

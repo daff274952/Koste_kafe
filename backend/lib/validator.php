@@ -139,6 +139,11 @@ class Validator
     }
 }
 
+function rupiah(int|float $n): string
+{
+    return 'Rp'.number_format((float) $n, 0, ',', '.');
+}
+
 /** Angka gaya Indonesia tanpa nol di belakang koma, mis. 11.250 atau 0,5. */
 function num(float|int $n): string
 {

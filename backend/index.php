@@ -6,7 +6,7 @@ ini_set('display_errors', '0');
 $config = require __DIR__.'/config.php';
 date_default_timezone_set($config['timezone']);
 
-foreach (['http', 'db', 'validator', 'auth', 'menu'] as $f) {
+foreach (['http', 'db', 'validator', 'auth', 'activity', 'menu'] as $f) {
     require __DIR__."/lib/$f.php";
 }
 foreach (['auth', 'categories', 'menus', 'ingredients', 'promos', 'orders', 'reports', 'settings', 'users'] as $f) {
@@ -19,6 +19,8 @@ $routes = [
     ['GET', '/profile', 'profile_show', 'umum'],
     ['GET', '/me', 'auth_me', 'login'],
     ['POST', '/logout', 'auth_logout', 'login'],
+
+    ['PUT', '/me/password', 'auth_password', 'login'],
 
     ['GET', '/categories', 'categories_index', 'login'],
     ['POST', '/categories', 'categories_store', 'admin'],
@@ -56,11 +58,14 @@ $routes = [
 
     ['GET', '/users', 'users_index', 'superadmin'],
     ['POST', '/users', 'users_store', 'superadmin'],
+    ['PUT', '/users/{id}/password', 'users_password', 'superadmin'],
     ['DELETE', '/users/{id}', 'users_destroy', 'superadmin'],
+    ['GET', '/activities', 'activities_index', 'superadmin'],
 ];
 
 header('Access-Control-Allow-Origin: '.$config['cors_origin']);
 header('Cache-Control: no-store');
+header_remove('X-Powered-By');
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE');
     header('Access-Control-Allow-Headers: Authorization, Content-Type, Accept');

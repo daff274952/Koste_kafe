@@ -170,7 +170,7 @@ sudo cat /root/.ssh/koste_deploy.pub
 Salin baris yang muncul. Di GitHub, buka repositori → **Settings → Deploy keys → Add deploy key**, tempel, dan biarkan **Allow write access** tidak dicentang. Lalu ambil kodenya:
 
 ```bash
-sudo git clone -c core.sshCommand="ssh -i /root/.ssh/koste_deploy -o IdentitiesOnly=yes" https://github.com/daff274952/Koste_kafe.git /var/www/koste
+sudo git clone -c core.sshCommand="ssh -i /root/.ssh/koste_deploy -o IdentitiesOnly=yes" git@github.com:daff274952/Koste_kafe.git /var/www/koste
 ```
 
 Saat ditanya soal keaslian `github.com`, cocokkan sidik jarinya dengan [daftar resmi GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints), lalu ketik `yes`.
@@ -182,10 +182,8 @@ Saat ditanya soal keaslian `github.com`, cocokkan sidik jarinya dengan [daftar r
 ```powershell
 cd "C:\xampp\htdocs\kasir-kafe 2"
 C:\xampp\mysql\bin\mysqldump.exe -u root --default-character-set=utf8mb4 --result-file="$env:TEMP\koste.sql" kasir_kafe
-scp "$env:TEMP\koste.sql" root@optikmelati.my.id
-:/tmp/
-scp -r backend/uploads/menus root@optikmelati.my.id
-:/tmp/koste-foto
+scp "$env:TEMP\koste.sql" root@optikmelati.my.id:/tmp/
+scp -r backend/uploads/menus root@optikmelati.my.id:/tmp/koste-foto
 ```
 
 **[VPS]** Buka MySQL dengan `sudo mysql`, lalu jalankan:
@@ -233,7 +231,16 @@ sudo chmod 640 /var/www/koste/backend/config.local.php
 
 Nginx tidak membaca `.htaccess`, jadi aturannya ditulis di sini. Hanya halaman aplikasi (termasuk ikon dan file PWA), API, dan foto menu yang bisa dibuka. File lain (kode, SQL, `.git`) dijawab 404.
 
-**[VPS]** Buat file dengan `sudo nano /etc/nginx/sites-available/koste`:
+**[VPS]** Buat file header keamanan dengan `sudo nano /etc/nginx/snippets/koste-keamanan.conf`:
+
+```nginx
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Frame-Options "DENY" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Strict-Transport-Security "max-age=31536000" always;
+```
+
+Lalu buat pengaturan situsnya dengan `sudo nano /etc/nginx/sites-available/koste`. Baris `include` ditulis di setiap `location` karena Nginx tidak mewariskan header ke `location` yang punya `add_header` sendiri.
 
 ```nginx
 server {
@@ -249,12 +256,14 @@ server {
 
     # Halaman aplikasi
     location = / {
+        include snippets/koste-keamanan.conf;
         add_header Cache-Control "no-cache";
         try_files /app/index.html =404;
     }
 
     # File aplikasi (PWA) dan ikon
     location ~ ^/(sw\.js|manifest\.json|icons/[a-z0-9-]+\.png)$ {
+        include snippets/koste-keamanan.conf;
         root /var/www/koste/app;
         add_header Cache-Control "no-cache";
         try_files $uri =404;
@@ -262,6 +271,7 @@ server {
 
     # JS dan CSS hasil build; namanya berubah setiap build, jadi aman disimpan lama oleh browser
     location /assets/ {
+        include snippets/koste-keamanan.conf;
         root /var/www/koste/app;
         add_header Cache-Control "public, max-age=31536000, immutable";
         try_files $uri =404;
@@ -269,11 +279,13 @@ server {
 
     # Foto menu
     location ~ ^/uploads/(menus/[a-z0-9]+\.(?:jpg|png|webp))$ {
+        include snippets/koste-keamanan.conf;
         alias /var/www/koste/backend/uploads/$1;
     }
 
     # Semua permintaan API masuk ke satu file PHP
     location /api/ {
+        include snippets/koste-keamanan.conf;
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME /var/www/koste/backend/index.php;
         fastcgi_pass unix:/run/php/php-fpm.sock;
@@ -367,6 +379,8 @@ Jangan lewati `build`. Tanpa itu perubahan di folder `frontend/` tidak muncul, k
 
 ```bash
 sudo /etc/cron.daily/koste-backup
+sudo git -C /var/www/koste fetch
+sudo git -C /var/www/koste show origin/main:backend/database/pembaruan.sql | sudo mysql kasir_kafe
 sudo git -C /var/www/koste pull --ff-only
 ```
 
@@ -374,7 +388,7 @@ Perubahan langsung aktif. Database, foto menu, dan `config.local.php` tidak ters
 
 Bila versi baru bermasalah, kembali ke versi sebelumnya dengan `sudo git -C /var/www/koste reset --hard HEAD@{1}`.
 
-Bila pembaruan mengubah struktur database (tabel atau kolom baru), jalankan perubahan SQL-nya di VPS juga. Mengimpor ulang `kasir_kafe.sql` tidak menambah kolom ke tabel yang sudah ada, dan malah memasukkan kembali data serta akun contoh.
+Baris `pembaruan.sql` menambahkan tabel baru sebelum kode baru aktif. File itu aman dijalankan berulang kali. Mengimpor ulang `kasir_kafe.sql` tidak menambah kolom ke tabel yang sudah ada, dan malah memasukkan kembali data serta akun contoh.
 
 ### 3.12 Bila ada masalah
 
@@ -390,6 +404,7 @@ Bila pembaruan mengubah struktur database (tabel atau kolom baru), jalankan peru
 | 413 saat mengunggah foto | `client_max_body_size` belum ada di pengaturan Nginx |
 | Foto gagal disimpan di server | Folder `backend/uploads` bukan milik `www-data` |
 | `Permission denied (publickey)` saat clone/pull | Deploy key belum ditambahkan di GitHub |
+| "Terjadi kesalahan di server" saat membayar atau menyimpan, setelah pembaruan | `pembaruan.sql` belum dijalankan (langkah 3.11) |
 | Certbot gagal | DNS belum mengarah ke VPS, atau port 80 tertutup |
 
 Pesan kesalahan lengkap ada di log:
@@ -412,6 +427,10 @@ sudo tail -n 50 /var/log/nginx/koste-error.log
 - **Ukuran memengaruhi bahan**: bila menu punya pilihan ukuran, S memakai 75% resep dan L 125%.
 - **HPP dicatat per item saat struk dicetak** (`order_items.unit_hpp`), sehingga laporan bulan lalu tidak berubah walaupun harga beli bahan naik.
 - **Setiap perubahan stok bahan tercatat** di tabel `stock_movements` (terjual, restok, koreksi) dan bisa dilihat di formulir bahan.
+- **Catatan aktivitas**: perubahan dan penghapusan transaksi, menu, harga, bahan, promo, setelan, dan pengguna tercatat beserta pelakunya (Setelan → Catatan aktivitas, khusus Super Admin).
+- **Permintaan bayar yang terkirim dua kali** (mis. internet putus lalu diulang) hanya menghasilkan satu struk.
+- **Login berlaku 7 hari.** Salah kata sandi dibatasi 10 kali per menit per alamat IP dan 20 kali per 15 menit per akun. Mengganti kata sandi mengeluarkan perangkat lain.
+- **HPP dan harga beli** hanya dikirim ke Super Admin.
 
 ## Daftar API
 
@@ -422,12 +441,13 @@ Semua endpoint diawali `/api` dan (kecuali login dan profile) butuh header `Auth
 | POST | /login | umum | `{email, password}` → `{token, user}` |
 | GET | /profile | umum | isi halaman profil: info kafe + menu aktif (tanpa resep, stok, dan HPP) |
 | GET | /me · POST /logout | semua | profil / keluar |
+| PUT | /me/password | semua | `{current_password, password}` ganti kata sandi sendiri |
 | GET | /categories | semua | kategori menu |
 | POST · PUT · DELETE | /categories · /categories/{id} | admin | kelola kategori (hanya yang kosong bisa dihapus) |
-| GET | /menus | semua | menu + resep + porsi tersedia + HPP |
+| GET | /menus | semua | menu + resep + porsi tersedia (+ HPP untuk super admin) |
 | POST · PUT · DELETE | /menus · /menus/{id} | admin | kelola menu (resep wajib minimal 1 bahan) |
 | POST · DELETE | /menus/{id}/image | admin | unggah (`image`, multipart, maks 4 MB) / hapus foto |
-| GET | /ingredients | semua | stok bahan, harga pokok per satuan |
+| GET | /ingredients | semua | stok bahan (+ harga beli untuk super admin) |
 | POST · PUT · DELETE | /ingredients · /ingredients/{id} | super admin | kelola bahan |
 | POST | /ingredients/{id}/adjust | admin | `{change: 500}`; super admin juga boleh nilai minus atau `{stock: 1200}` |
 | GET | /ingredients/{id}/movements | super admin | 50 riwayat stok terakhir |
@@ -440,6 +460,8 @@ Semua endpoint diawali `/api` dan (kecuali login dan profile) butuh header `Auth
 | GET | /reports?from=&to= | super admin | ringkasan, grafik, laba per menu, HPP per porsi |
 | GET · PUT | /settings | semua · super admin | nama kafe, alamat, pajak, catatan struk, isi halaman profil |
 | GET · POST · DELETE | /users · /users/{id} | super admin | pengguna |
+| PUT | /users/{id}/password | super admin | `{password}` atur ulang kata sandi pengguna lain |
+| GET | /activities | super admin | 100 catatan aktivitas terakhir |
 
 Contoh checkout:
 
@@ -453,7 +475,8 @@ POST /api/orders
   "promo_id": 1,
   "payment_method": "Tunai",
   "cash_received": 150000,
-  "customer_name": "Budi"
+  "customer_name": "Budi",
+  "request_id": "32 digit heksadesimal acak, opsional; permintaan dengan kode yang sama tidak dibuat dua kali"
 }
 ```
 

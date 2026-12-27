@@ -142,8 +142,9 @@ function menu_json(array $m): array
         'recipe' => $recipe($m['recipe']),
         'recipe_hot' => $recipe($m['recipe_hot']),
         'portions' => portions($m),
+    ] + (has_role('superadmin') ? [ // biaya bahan tidak dikirim ke kasir dan admin
         'hpp' => round(hpp_for($m), 2),
         'hpp_hot' => $m['recipe_hot'] ? round(hpp_for($m, 'M', 'hot'), 2) : null,
         'cost_missing' => cost_missing([...$m['recipe'], ...$m['recipe_hot']]),
-    ];
+    ] : []);
 }

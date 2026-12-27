@@ -18,13 +18,27 @@ const serviceWorker = () => ({
   },
 })
 
+// Hanya kode dari aplikasi ini sendiri yang boleh berjalan di halaman (tidak dipasang saat "npm run dev").
+const contentPolicy = () => ({
+  name: 'content-policy',
+  apply: 'build',
+  transformIndexHtml: () => [{
+    tag: 'meta',
+    injectTo: 'head-prepend',
+    attrs: {
+      'http-equiv': 'Content-Security-Policy',
+      content: "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'",
+    },
+  }],
+})
+
 // Saat "npm run dev", permintaan /api diteruskan ke backend PHP di Apache XAMPP.
 // "npm run build" menaruh hasilnya di folder app/, yang disajikan Apache (lihat .htaccess).
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const backend = env.VITE_BACKEND_URL || 'http://localhost/kasir-kafe%202'
   return {
-    plugins: [react(), serviceWorker()],
+    plugins: [react(), contentPolicy(), serviceWorker()],
     base: './', // alamat relatif, jadi nama folder di htdocs bebas
     server: {
       port: 5173,

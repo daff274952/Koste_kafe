@@ -31,7 +31,7 @@ function RecipeRows({ list, onChange, onEmpty, label }) {
 }
 
 export default function MenuForm({ id, onClose }) {
-  const { categories, menuById, ingredients, ingById, loadMenus, toast } = useApp()
+  const { isSuper, categories, menuById, ingredients, ingById, loadMenus, toast } = useApp()
   const m = id ? menuById[id] : null
   const [f, setF] = useState(() => m ? {
     name: m.name, category_id: m.category_id, price: m.price, description: m.description || '', art_type: m.art_type, color: m.color,
@@ -81,6 +81,7 @@ export default function MenuForm({ id, onClose }) {
     const rows = validRows(f[key])
     if (!rows.length) return 'isi resep untuk menghitung stok'
     const portions = Math.max(0, Math.min(...rows.map((r) => Math.floor(ingById[r.ingredient_id].stock / +r.qty + 1e-9))))
+    if (!isSuper) return `bisa dibuat ${portions} porsi`
     const hpp = rows.reduce((s, r) => s + +r.qty * (ingById[r.ingredient_id].unit_cost || 0), 0)
     const missing = rows.some((r) => !ingById[r.ingredient_id].unit_cost)
     return `bisa dibuat ${portions} porsi · HPP ${rp(hpp)}${price > 0 ? ` · margin ${Math.round((1 - hpp / price) * 100)}%` : ''}${missing ? ' (ada bahan tanpa harga beli)' : ''}`
