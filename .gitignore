@@ -1,0 +1,6 @@
+node_modules
+.env
+/backend/config.local.php
+/backend/uploads/menus/*
+!/backend/uploads/menus/.gitkeep
+.claude

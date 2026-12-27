@@ -1,0 +1,13 @@
+# Hanya alamat di bawah ini yang bisa dibuka dari browser. File lain (kode, SQL, catatan) dijawab 404.
+Options -Indexes -MultiViews
+DirectoryIndex disabled
+RewriteEngine On
+
+RewriteCond %{HTTP:Authorization} .
+RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+RewriteRule ^api/ backend/index.php [END]
+RewriteRule ^uploads/(menus/[a-z0-9]+\.(jpg|png|webp))$ backend/uploads/$1 [END]
+RewriteRule ^assets/([A-Za-z0-9._-]+)$ app/assets/$1 [END]
+RewriteRule ^(index\.html)?$ app/index.html [END]
+RewriteRule ^ - [R=404,END]
