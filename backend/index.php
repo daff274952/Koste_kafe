@@ -49,8 +49,8 @@ $routes = [
     ['GET', '/orders', 'orders_index', 'login'],
     ['POST', '/orders', 'orders_store', 'login'],
     ['GET', '/orders/{id}', 'orders_show', 'login'],
-    ['PUT', '/orders/{id}', 'orders_update', 'superadmin'],
-    ['DELETE', '/orders/{id}', 'orders_destroy', 'superadmin'],
+    ['PUT', '/orders/{id}', 'orders_update', 'login'],
+    ['DELETE', '/orders/{id}', 'orders_destroy', 'admin'],
 
     ['GET', '/reports', 'reports_index', 'superadmin'],
     ['GET', '/settings', 'settings_show', 'login'],

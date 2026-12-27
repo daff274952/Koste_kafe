@@ -13,13 +13,18 @@ function categories_store(): void
     $data = category_input();
     $sort = (int) value('SELECT MAX(sort) FROM categories') + 1;
     $id = insert('categories', $data + ['sort' => $sort, 'created_at' => now(), 'updated_at' => now()]);
+    log_activity("Kategori {$data['name']} ditambahkan");
     json(category_json(row(SQL_KATEGORI.' WHERE c.id = ?', [$id])), 201);
 }
 
 function categories_update(int $id): void
 {
-    find_or_fail('categories', $id);
-    update('categories', $id, category_input($id) + ['updated_at' => now()]);
+    $old = find_or_fail('categories', $id);
+    $data = category_input($id);
+    update('categories', $id, $data + ['updated_at' => now()]);
+    if ($c = changes($old, $data, ['name' => 'nama', 'art_type' => 'gambar', 'color' => 'warna'])) {
+        log_activity("Kategori {$old['name']} diubah: $c");
+    }
     json(category_json(row(SQL_KATEGORI.' WHERE c.id = ?', [$id])));
 }
 
@@ -31,6 +36,7 @@ function categories_destroy(int $id): void
         fail("Kategori {$category['name']} masih berisi $count menu. Pindahkan atau hapus menunya dulu.");
     }
     q('DELETE FROM categories WHERE id = ?', [$id]);
+    log_activity("Kategori {$category['name']} dihapus");
     no_content();
 }
 

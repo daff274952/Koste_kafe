@@ -316,7 +316,9 @@ function order_summary(array $o, array $items): string
 {
     $list = array_map(fn ($i) => "{$i['qty']}× {$i['menu_name']}".($i['note'] ? " ({$i['note']})" : ''), $items);
 
-    return rupiah($o['total'])." {$o['payment_method']}, ".implode(', ', $list).($o['customer_name'] ? ", pelanggan {$o['customer_name']}" : '');
+    $cash = $o['cash_received'] === null ? '' : ' (diterima '.rupiah($o['cash_received']).')';
+
+    return rupiah($o['total'])." {$o['payment_method']}$cash, ".implode(', ', $list).($o['customer_name'] ? ", pelanggan {$o['customer_name']}" : '');
 }
 
 /** Diskon untuk subtotal baru. Bila promonya sudah dihapus, diskon lama disesuaikan sebanding. */

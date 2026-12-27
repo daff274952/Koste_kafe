@@ -415,9 +415,9 @@ sudo tail -n 50 /var/log/nginx/koste-error.log
 
 ## Hak akses
 
-- **Super Admin**: semua fitur — laporan laba & HPP, ubah/hapus transaksi, kelola bahan dan harga beli, koreksi stok, promo, setelan kafe, pengguna, serta semua hak Admin.
-- **Admin**: kelola kategori dan menu (tambah/ubah/hapus, foto, resep, pilihan pembeli) dan **menambah** stok bahan, serta semua hak Kasir. Tidak bisa membuka laporan.
-- **Kasir**: berjualan (menu, tagihan, promo, pembayaran, struk), melihat stok, riwayat transaksi.
+- **Super Admin**: semua fitur — laporan laba & HPP, catatan aktivitas, kelola bahan dan harga beli, koreksi stok, promo, setelan kafe, pengguna, serta semua hak Admin.
+- **Admin**: kelola kategori dan menu (tambah/ubah/hapus, foto, resep, pilihan pembeli) **menambah** stok bahan, dan menghapus transaksi, serta semua hak Kasir. Tidak bisa membuka laporan.
+- **Kasir**: berjualan (menu, tagihan, promo, pembayaran, struk), melihat stok, riwayat transaksi, dan mengubah transaksi (tidak bisa menghapus).
 
 ## Cara kerja penting
 
@@ -427,7 +427,7 @@ sudo tail -n 50 /var/log/nginx/koste-error.log
 - **Ukuran memengaruhi bahan**: bila menu punya pilihan ukuran, S memakai 75% resep dan L 125%.
 - **HPP dicatat per item saat struk dicetak** (`order_items.unit_hpp`), sehingga laporan bulan lalu tidak berubah walaupun harga beli bahan naik.
 - **Setiap perubahan stok bahan tercatat** di tabel `stock_movements` (terjual, restok, koreksi) dan bisa dilihat di formulir bahan.
-- **Catatan aktivitas**: perubahan dan penghapusan transaksi, menu, harga, bahan, promo, setelan, dan pengguna tercatat beserta pelakunya (Setelan → Catatan aktivitas, khusus Super Admin).
+- **Catatan aktivitas**: perubahan dan penghapusan transaksi, kategori, menu, harga, stok, bahan, promo, setelan, dan pengguna tercatat beserta pelaku dan perannya (Setelan → Catatan aktivitas, khusus Super Admin).
 - **Permintaan bayar yang terkirim dua kali** (mis. internet putus lalu diulang) hanya menghasilkan satu struk.
 - **Login berlaku 7 hari.** Salah kata sandi dibatasi 10 kali per menit per alamat IP dan 20 kali per 15 menit per akun. Mengganti kata sandi mengeluarkan perangkat lain.
 - **HPP dan harga beli** hanya dikirim ke Super Admin.
@@ -455,13 +455,13 @@ Semua endpoint diawali `/api` dan (kecuali login dan profile) butuh header `Auth
 | POST · PUT · DELETE | /promos · /promos/{id} | super admin | kelola promo |
 | GET | /orders?page=&from=&to= | semua | riwayat transaksi + ringkasan hari ini |
 | GET | /orders/{id} | semua | detail struk |
-| PUT · DELETE | /orders/{id} | super admin | ubah / hapus transaksi (stok bahan ikut disesuaikan) |
+| PUT · DELETE | /orders/{id} | semua · admin | ubah / hapus transaksi (stok bahan ikut disesuaikan) |
 | POST | /orders | semua | checkout — lihat contoh di bawah |
 | GET | /reports?from=&to= | super admin | ringkasan, grafik, laba per menu, HPP per porsi |
 | GET · PUT | /settings | semua · super admin | nama kafe, alamat, pajak, catatan struk, isi halaman profil |
 | GET · POST · DELETE | /users · /users/{id} | super admin | pengguna |
 | PUT | /users/{id}/password | super admin | `{password}` atur ulang kata sandi pengguna lain |
-| GET | /activities | super admin | 100 catatan aktivitas terakhir |
+| GET | /activities?role= | super admin | 100 catatan aktivitas terakhir, bisa disaring per peran |
 
 Contoh checkout:
 

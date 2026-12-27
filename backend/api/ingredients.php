@@ -33,6 +33,7 @@ function ingredients_update(int $id): void
         $diff = round($data['stock'] - $before, 2);
         if ($diff != 0) {
             log_stock($id, 'adjust', $diff, $data['stock'], 'Diubah lewat formulir');
+            log_activity("Stok {$old['name']} ".($diff > 0 ? 'ditambah ' : 'dikurangi ').num(abs($diff))." {$data['unit']}, menjadi ".num($data['stock'])." {$data['unit']}");
         }
         $numbers = fn ($i) => array_map(fn ($k) => num((float) $i[$k]), ['price' => 'purchase_price', 'qty' => 'purchase_qty', 'min' => 'min_stock']) + ['name' => $i['name'], 'unit' => $i['unit']];
         if ($c = changes($numbers($old), $numbers($data), ['name' => 'nama', 'unit' => 'satuan', 'price' => 'harga beli', 'qty' => 'jumlah beli', 'min' => 'batas menipis'])) {
@@ -57,7 +58,7 @@ function ingredients_destroy(int $id): void
 /** Restok / koreksi: { "change": 500 } menambah atau mengurangi, { "stock": 1200 } menetapkan. Admin hanya boleh menambah. */
 function ingredients_adjust(int $id): void
 {
-    find_or_fail('ingredients', $id);
+    $ing = find_or_fail('ingredients', $id);
     $v = new Validator(body());
     $change = $v->number('change', 'Perubahan stok', false, -999999999);
     $stock = $v->number('stock', 'Stok', false);
@@ -70,7 +71,7 @@ function ingredients_adjust(int $id): void
         fail('Admin hanya bisa menambah stok. Koreksi stok dilakukan oleh super admin.', 403);
     }
 
-    transaction(function () use ($id, $change, $stock, $note) {
+    transaction(function () use ($id, $ing, $change, $stock, $note) {
         $now = (float) value('SELECT stock FROM ingredients WHERE id = ? FOR UPDATE', [$id]);
         $new = round(max(0, $stock ?? $now + $change), 2);
         $diff = round($new - $now, 2);
@@ -79,6 +80,7 @@ function ingredients_adjust(int $id): void
         }
         update('ingredients', $id, ['stock' => $new, 'updated_at' => now()]);
         log_stock($id, $diff > 0 ? 'restock' : 'adjust', $diff, $new, $note);
+        log_activity("Stok {$ing['name']} ".($diff > 0 ? 'ditambah ' : 'dikurangi ').num(abs($diff))." {$ing['unit']}, menjadi ".num($new)." {$ing['unit']}");
     });
     json(ingredient_by_id($id));
 }

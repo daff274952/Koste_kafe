@@ -30,6 +30,7 @@ function changes(array $before, array $after, array $labels): string
 
 function activities_index(): void
 {
-    $rows = rows('SELECT * FROM activity_logs ORDER BY id DESC LIMIT 100');
-    json(array_map(fn ($a) => ['id' => $a['id'], 'user' => $a['user_name'], 'summary' => $a['summary'], 'created_at' => iso($a['created_at'])], $rows));
+    $role = in_array($_GET['role'] ?? '', PERAN, true) ? $_GET['role'] : null;
+    $rows = rows('SELECT a.*, u.role FROM activity_logs a LEFT JOIN users u ON u.id = a.user_id'.($role ? ' WHERE u.role = ?' : '').' ORDER BY a.id DESC LIMIT 100', $role ? [$role] : []);
+    json(array_map(fn ($a) => ['id' => $a['id'], 'user' => $a['user_name'], 'role' => $a['role'], 'summary' => $a['summary'], 'created_at' => iso($a['created_at'])], $rows));
 }

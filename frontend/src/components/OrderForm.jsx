@@ -4,9 +4,9 @@ import { api } from '../lib/api.js'
 import { fmtDate, METHODS, rp } from '../lib/calc.js'
 import Modal from './Modal.jsx'
 
-/** Ubah atau hapus transaksi (khusus super admin). Total dan stok dihitung ulang di server. */
+/** Ubah transaksi (semua peran) atau hapus (admin ke atas). Total dan stok dihitung ulang di server. */
 export default function OrderForm({ order: o, onClose, onChanged }) {
-  const { promos, loadMenus, loadIngredients, toast } = useApp()
+  const { isAdmin, promos, loadMenus, loadIngredients, toast } = useApp()
   const [customer, setCustomer] = useState(o.customer_name || '')
   const [method, setMethod] = useState(o.payment_method)
   const [cash, setCash] = useState(o.cash_received ?? '')
@@ -90,7 +90,7 @@ export default function OrderForm({ order: o, onClose, onChanged }) {
         {armed && <p className="err w">Transaksi dihapus permanen dan stok bahannya dikembalikan. Tekan sekali lagi untuk menghapus.</p>}
         {err && <p className="err" role="alert">{err}</p>}
         <div className="fa">
-          <button type="button" className="d" disabled={busy} onClick={del}>{armed ? 'Yakin hapus?' : 'Hapus'}</button>
+          {isAdmin && <button type="button" className="d" disabled={busy} onClick={del}>{armed ? 'Yakin hapus?' : 'Hapus'}</button>}
           <button type="submit" className="p" disabled={busy}>{busy ? 'Memproses…' : 'Simpan Transaksi'}</button>
         </div>
       </form>

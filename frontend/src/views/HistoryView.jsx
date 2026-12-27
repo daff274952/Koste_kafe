@@ -5,7 +5,7 @@ import { fmtDate, rp } from '../lib/calc.js'
 import OrderForm from '../components/OrderForm.jsx'
 
 export default function HistoryView() {
-  const { setReceipt, toast, isSuper } = useApp()
+  const { setReceipt, toast } = useApp()
   const [orders, setOrders] = useState([])
   const [meta, setMeta] = useState(null)
   const [todaySum, setTodaySum] = useState(null)
@@ -41,7 +41,7 @@ export default function HistoryView() {
             <b>#{h.number} · <span className="rp">{rp(h.total)}</span>{h.customer_name && <> · {h.customer_name}</>}</b>
             <div className="ha">
               <button onClick={() => setReceipt({ ...h, viewOnly: true })}>Lihat struk</button>
-              {isSuper && <button onClick={() => setEdit(h)} aria-label={`Ubah transaksi #${h.number}`}>Ubah</button>}
+              <button onClick={() => setEdit(h)} aria-label={`Ubah transaksi #${h.number}`}>Ubah</button>
             </div>
             <span className="mut">{fmtDate(h.created_at)} · {h.item_count} item · {h.payment_method} · {h.cashier_name}</span>
           </div>

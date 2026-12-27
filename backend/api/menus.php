@@ -93,6 +93,7 @@ function menus_upload_image(int $id): void
         fail('Foto gagal disimpan di server.', 500);
     }
     update('menus', $id, ['image_path' => $path, 'updated_at' => now()]);
+    log_activity("Foto menu {$menu['name']} diganti");
     delete_photo($menu['image_path']);
     json(menu_json(load_menus([$id])[$id]));
 }
@@ -101,6 +102,7 @@ function menus_delete_image(int $id): void
 {
     $menu = find_or_fail('menus', $id);
     update('menus', $id, ['image_path' => null, 'updated_at' => now()]);
+    log_activity("Foto menu {$menu['name']} dihapus");
     delete_photo($menu['image_path']);
     json(menu_json(load_menus([$id])[$id]));
 }
